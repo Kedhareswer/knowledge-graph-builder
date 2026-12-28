@@ -5,14 +5,17 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const PALETTE = ["#ff9374", "#83c8ff", "#ffd44f", "#8fe3b0", "#cdb8ff", "#ffa8d2", "#f2f0e6", "#ffb35c", "#7fded9", "#c3d86a"]
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches
 cytoscape.use(cytoscapeFcose)
+const DEMO = window.KB_DEMO || null // the view-only website: one finished graph and no server (see demo/)
 
 let P = null, job = null, tab = "improve", selected = [], selEdge = null, hidden = new Set(), files = [], status = {}
 let draft = { problem: "", paste: "", feedback: "", ask: "", more: "", discuss: "", test: "", answers: {} }
 let plan = null, shown = "", trail = [], timer = 0, moreFiles = [], pairAt = 0, board = "sample", more = 3, just = []
+let asked = -1 // the demo question that is open
 let place = null, walk = [] // where you are on a big map (a kind, or one thing), and the way there
 
 // ---------- talking to the server ----------
 async function api(method, url, body) {
+  if (DEMO) return fromFile(method, url)
   const opt = { method }
   if (body instanceof FormData) opt.body = body
   else if (body) { opt.body = JSON.stringify(body); opt.headers = { "Content-Type": "application/json" } }
@@ -21,6 +24,14 @@ async function api(method, url, body) {
   const data = await r.json().catch(() => ({}))
   if (!r.ok) { toast(typeof data.detail === "string" ? data.detail : "That didn't work (" + r.status + ")"); throw new Error(r.status) }
   return data
+}
+function fromFile(method, url) {
+  if (method !== "GET") { toast("This demo is view-only. Get the app to change a graph."); throw new Error("view only") }
+  if (url.includes("/find?q=")) {
+    const q = decodeURIComponent(url.split("q=")[1]).toLowerCase()
+    return DEMO.nodes.filter((n) => [n.name, ...(n.aliases || []), ...Object.values(n.props)].some((x) => String(x).toLowerCase().includes(q))).sort((a, b) => b.name.toLowerCase().includes(q) - a.name.toLowerCase().includes(q)).slice(0, 8)
+  }
+  return url.endsWith("/job") ? { state: "idle" } : structuredClone(DEMO)
 }
 const at = (path = "") => "/projects/" + P.id + path
 function toast(text) { const t = $("#toast"); t.textContent = text; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 7000) }
@@ -91,7 +102,8 @@ function neoLater() { // the Neo4j copy is written in the background
 async function change(method, url, body) { await take(await api(method, at(url), body)); just = []; selected = selected.filter((i) => P.nodes?.some((n) => n.id === i)); if (selEdge && !P.edges?.some((e) => e.id === selEdge)) selEdge = null; render(); neoLater() }
 
 async function open(id) {
-  clearTimeout(timer); selected = []; selEdge = null; trail = []; place = null; walk = []; hidden = new Set(); plan = null; job = null; shown = ""; tab = "improve"; moreFiles = []; pairAt = 0; board = "sample"; more = 3; just = []
+  if (DEMO) id = DEMO.id
+  clearTimeout(timer); selected = []; selEdge = null; trail = []; place = null; walk = []; hidden = new Set(); plan = null; job = null; shown = ""; tab = DEMO ? "ask" : "improve"; moreFiles = []; pairAt = 0; board = "sample"; more = 3; just = []; asked = -1
   draft = { ...draft, feedback: "", ask: "", more: "", discuss: "", test: "", answers: {} }
   if (!id) { P = null; files = files || []; status = await api("GET", "/status").catch(() => ({})); return render() }
   P = null; await api("GET", "/projects/" + id).then(take).catch(() => {})
@@ -103,6 +115,7 @@ addEventListener("hashchange", () => open(location.hash.slice(1)))
 
 // ---------- header ----------
 function drawHeader() {
+  if (DEMO) return
   $("#where").textContent = P ? P.name : ""
   $("#neo").textContent = !P?.built ? "" : { saved: "Saved in Neo4j", saving: "Saving to Neo4j", words: "Search by meaning is off", off: "Neo4j is off" }[P.neo] || ""
   document.title = P ? P.name + " | Knowledge Builder" : "Knowledge Builder"
@@ -113,11 +126,11 @@ function render() {
   const stage = P ? P.stage : "home"
   document.body.className = stage + (stage === "graph" && skin.wide ? " wide" : "")
   drawHeader()
-  const TABS = [["improve", "Improve"], ["ask", "Ask"], ["goals", "Tests"], ["data", "Data"]]
+  const TABS = DEMO ? [["ask", "Questions"], ["goals", "Tests"], ["data", "Sources"], ["improve", "Fixes"]] : [["improve", "Improve"], ["ask", "Ask"], ["goals", "Tests"], ["data", "Data"]]
   $("#tabs").innerHTML = stage === "graph" ? TABS.map(([k, t]) => '<button type="button" role="tab" data-tab="' + k + '" aria-selected="' + (tab === k) + '">' + t + "</button>").join("") + '<button type="button" class="hide" data-do="panel" aria-expanded="true" aria-label="Hide this panel">Hide</button>' : ""
   if (job) { $("#body").innerHTML = '<div class="wait" id="wait"></div>'; $("#foot").innerHTML = ""; drawWait() }
   else {
-    const [body, foot] = { home, new: failedStart, questions, plan: planning, graph: () => ({ improve, ask, goals, data })[tab]() }[stage]()
+    const [body, foot] = { home, new: failedStart, questions, plan: planning, graph: () => (DEMO ? SHOW : { improve, ask, goals, data })[tab]() }[stage]()
     const y = $("#body").scrollTop, f = document.activeElement?.id
     $("#body").innerHTML = body; $("#foot").innerHTML = foot || ""; $("#body").scrollTop = y
     if (f && f !== document.activeElement?.id) document.getElementById(f)?.focus?.({ preventScroll: true })
@@ -250,6 +263,27 @@ const data = () => {
     (P.dropped.length ? '<h2>Left out</h2><p class="small">These facts didn\'t fit the plan.</p><ul class="hist" style="margin-top:8px">' + P.dropped.map((d) => "<li>" + esc(d.text) + "</li>").join("") + "</ul>" : "") +
     '<h2>This project</h2><p class="small">' + (P.usage.calls || 0) + " AI calls so far" + (P.usage.cost ? ", worth about $" + P.usage.cost.toFixed(2) + " at API prices" : "") + '.</p><div class="row"><a class="btn" style="text-decoration:none" href="/api/projects/' + P.id + '/export">Download as JSON</a><button type="button" class="btn" data-do="reread">Read everything again</button></div>']
 }
+
+// ---------- the view-only demo: the same graph, read instead of changed ----------
+const SHOW = {
+  ask: () => ["<h1>Why are the cakes late?</h1><p class=\"lead\">A made-up bakery has a page of meeting notes and a table of orders. The app read both and drew this map. Pick a question to see which dots the answer came from.</p><div class=\"asks\">" +
+    P.answers.map((a, i) => '<div class="askbox' + (i === asked ? " on" : "") + '"><button type="button" id="ask' + i + '" data-asked="' + i + '" aria-expanded="' + (i === asked) + '" aria-controls="said' + i + '">' + esc(a.question) + '</button><div class="said" id="said' + i + '"' + (i === asked ? "" : " inert") + "><div><p>" + esc(a.answer) + "</p>" + (a.missing ? '<p class="small"><b>Still unknown.</b> ' + esc(a.missing) + "</p>" : "") + sums(a) + "</div></div></div>").join("") + "</div>" +
+    '<p class="small hintline">Or click any dot or line to see where it came from.</p>'],
+  goals: () => ["<h2>Can the graph solve the problem?</h2><p class=\"small\">The app writes test questions before it builds, then marks its own answers. It fully answers " + P.goals.filter((g) => g.status === "yes").length + " of " + P.goals.length + '.</p><div style="margin-top:18px">' + P.goals.map((g) => '<div class="goal"><h3>' + esc(g.question) + '</h3><p><span class="' + g.status + '">' + WORD[g.status] + ".</span> " + esc(g.answer) + "</p>" + (g.missing ? '<p class="small">' + esc(g.missing) + "</p>" : "") + sums(g) + "</div>").join("") + "</div>"],
+  data: () => ["<h2>What the app was given</h2><p class=\"small\">One line in the notes tries to trick the AI into adding a fake company. It isn't on the map.</p>" + P.originals.map((s) => '<h3 class="tname">' + esc(s.name) + "</h3>" + (s.kind === "table" ? '<div class="scroll" tabindex="0" role="region" aria-label="' + esc(s.name) + '"><table><tr>' + s.columns.map((c) => "<th>" + esc(c) + "</th>").join("") + "</tr>" + s.rows.map((r) => "<tr>" + s.columns.map((c) => "<td>" + esc(r[c]) + "</td>").join("") + "</tr>").join("") + "</table></div>" : '<div class="notes">' + s.text.split(/\n\s*\n/).map((t) => "<p>" + esc(t) + "</p>").join("") + "</div>")).join("")],
+  improve: () => ["<h2>What was corrected</h2><p class=\"small\">The AI's first map had gaps and doubles. In the app you fix them by clicking, or by saying what is wrong.</p><ul class=\"hist\" style=\"margin-top:12px\">" + P.edits.map((e) => "<li>" + esc(e.summary.replace("From your answers: ", "")).split("; ").join("<br>") + (e.effect ? '<p class="small">' + esc(e.effect) + "</p>" : "") + "</li>").join("") + "</ul>"],
+}
+// Pointing at a question lights its dots. Picking it opens the answer and moves the map there.
+function preview(i) { if (tab !== "ask" || selected.length || selEdge || moving) return; const want = i >= 0 ? P.answers[i].used : asked >= 0 ? P.answers[asked].used : []; if (want !== trail) { trail = want; marks() } }
+function openAnswer(i) {
+  asked = asked === i ? -1 : i; trail = asked >= 0 ? P.answers[asked].used : []; selected = []; selEdge = null; hidden.clear()
+  document.querySelectorAll(".askbox").forEach((b, k) => { b.classList.toggle("on", k === asked); b.firstChild.setAttribute("aria-expanded", k === asked); b.lastChild.inert = k !== asked })
+  if (moving) settle()
+  drawTools(); drawCard(); marks(); asked >= 0 ? look(trail) : glideOut()
+  if (asked >= 0 && innerWidth <= 760) setTimeout(() => { const b = $("#ask" + asked); if (b) scrollTo({ top: scrollY + b.getBoundingClientRect().top - $(".board").offsetHeight - 6, behavior: still ? "auto" : "smooth" }) }, 380)
+}
+const glideOut = () => { settle(); still ? fit() : cy.stop().animate(view(), { duration: 550, easing: "ease-in-out", complete: tidyLabels }) }
+if (DEMO) for (const [ev, on] of [["mouseover", true], ["mouseout", false]]) $("#body").addEventListener(ev, (e) => { const b = e.target.closest("[data-asked]"); if (b && !b.contains(e.relatedTarget)) preview(on ? +b.dataset.asked : -1) })
 
 // ---------- board ----------
 const labels = () => (plan && P.stage === "plan" ? plan.labels : P.schema.labels).map((l) => l.name)
@@ -563,6 +597,7 @@ function drawGraph(nodes, edges, mode) {
   else if (first) fit()
   shapeLines(); marks()
   if (move) enter(was)
+  else if (DEMO && first) enter(null)
 }
 // On a small map the closed branches stand in rows above and below the middle
 function inRows() {
@@ -596,7 +631,7 @@ function look(ids) {
   const to = { zoom, pan: { x: W / 2 - (b.x1 + b.x2) / 2 * zoom, y: H / 2 - (b.y1 + b.y2) / 2 * zoom } }
   if (still) cy.viewport(to); else cy.stop().animate(to, { duration: 550, easing: "ease-in-out" })
 }
-function savePositions() { if (P?.stage !== "graph" || job || P.overview) return; const o = {}; cy.nodes().forEach((n) => { const p = n.position(); o[n.id()] = [Math.round(p.x), Math.round(p.y)] }); P.positions = o; fetch("/api" + at("/positions"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) }).catch(() => {}) }
+function savePositions() { if (DEMO || P?.stage !== "graph" || job || P.overview) return; const o = {}; cy.nodes().forEach((n) => { const p = n.position(); o[n.id()] = [Math.round(p.x), Math.round(p.y)] }); P.positions = o; fetch("/api" + at("/positions"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) }).catch(() => {}) }
 
 // What stands out: the selection, the last answer's trail, or a suggested change
 function marks() {
@@ -660,10 +695,17 @@ function tidyLabels() {
   })
 }
 let vt = 0
-cy.on("viewport", () => { clearTimeout(vt); vt = setTimeout(tidyLabels, 90) })
+// While a small map zooms, names stay the same size on screen instead of growing and snapping back
+let lastZoom = 0
+function steadyNames() {
+  const Z = cy.zoom(), T = textSize(); if (Z === lastZoom || moving || place || cy.nodes().length > 90) return
+  lastZoom = Z
+  cy.batch(() => { cy.nodes().style({ "font-size": 14 * T / Z, "text-max-width": 130 * T / Z + "px", "text-outline-width": 2.5 / Z }); cy.edges(".named").style({ "font-size": 11.5 / Z, "text-background-padding": 4 / Z + "px" }) })
+}
+cy.on("viewport", () => { steadyNames(); clearTimeout(vt); vt = setTimeout(tidyLabels, 90) })
 cy.on("dragfree", "node", (e) => { if (homes) homes[e.target.id()] = { ...e.target.position() }; shapeLines(); tidyLabels(); savePositions() })
 new ResizeObserver(() => { clearTimeout(vt); vt = setTimeout(() => { if (cy.elements().length) fit() }, 120) }).observe($("#cy"))
-const choose = (ids, edge = null) => { selected = ids; selEdge = edge; if (P.stage !== "graph") { selected = P.sample ? ids : []; marks(); return drawCard() } marks(); drawCard(); if (tab === "improve" && !job) { const y = $("#body").scrollTop; $("#body").innerHTML = improve()[0]; $("#body").scrollTop = y } }
+const choose = (ids, edge = null) => { selected = ids; selEdge = edge; if (P.stage !== "graph") { selected = P.sample ? ids : []; marks(); return drawCard() } marks(); drawCard(); if (DEMO) clearOfCard(); if (tab === "improve" && !job && !DEMO) { const y = $("#body").scrollTop; $("#body").innerHTML = improve()[0]; $("#body").scrollTop = y } }
 cy.on("tap", (e) => {
   if (!P || (P.stage !== "graph" && !shown.startsWith("sample"))) return
   if (e.target === cy) { trail = []; just = []; return choose([]) }
@@ -674,7 +716,7 @@ cy.on("tap", (e) => {
   if (P.stage === "plan") { if (e.target.isEdge()) return; selected = [id]; marks(); return drawCard() }
   if (shown.startsWith("kinds")) return
   if (e.target.isEdge()) return choose([], id)
-  const more = e.originalEvent?.shiftKey || e.originalEvent?.ctrlKey || choose.two
+  const more = !DEMO && (e.originalEvent?.shiftKey || e.originalEvent?.ctrlKey || choose.two)
   choose.two = false
   if (more && selected.length && !selected.includes(id)) return choose([selected.at(-1), id])
   if (P.overview && !P.proposal && place?.key !== ["", id, ""].join("~")) return visit({ id })
@@ -727,7 +769,7 @@ function hits() {
     $("#hits").innerHTML = f.length ? f.map((n) => '<li><button type="button" data-show="' + esc(n.id) + '">' + esc(n.name) + ' <span class="small">' + esc(n.label + (n.code ? " " + n.code : "")) + "</span></button></li>").join("") : '<li style="padding:9px 11px">Nothing found</li>'
   }, 120)
 }
-const proofs = (list) => list.slice(0, 5).map((e) => e.by && e.source ? "<div><q>" + esc(e.quote) + '</q><p class="small">' + esc(e.source) + ". You confirmed who this is about.</p></div>" : e.by ? "<p>" + (e.quote ? "You said: “" + esc(e.quote) + "”" : "You added this.") + "</p>" : e.row ? "<p>" + esc(e.source) + ", row " + e.row + "</p>" : "<div><q>" + esc(e.quote) + '</q><p class="small">' + esc(e.source) + (e.found ? "" : '. <span class="bad">These exact words are not in the source. Check it.</span>') + "</p></div>").join("") + (list.length > 5 ? '<p class="small">and ' + (list.length - 5) + " more</p>" : "")
+const proofs = (list) => list.slice(0, 5).map((e) => e.by && e.source ? "<div><q>" + esc(e.quote) + '</q><p class="small">' + esc(e.source) + (DEMO ? ". Added while checking the map.</p></div>" : ". You confirmed who this is about.</p></div>") : e.by ? "<p>" + (e.quote ? "You said: “" + esc(e.quote) + "”" : "You added this.") + "</p>" : e.row ? "<p>" + esc(e.source) + ", row " + e.row + "</p>" : "<div><q>" + esc(e.quote) + '</q><p class="small">' + esc(e.source) + (e.found ? "" : '. <span class="bad">These exact words are not in the source. Check it.</span>') + "</p></div>").join("") + (list.length > 5 ? '<p class="small">and ' + (list.length - 5) + " more</p>" : "")
 const X = '<button type="button" class="icon close" data-do="close">Close</button>'
 // What a thing holds, laid out to be read: short facts first, then each longer text under its own heading
 const TITLES = { "table status": "Status", "other status": "More on status", "code summary": "What the code does", "readme claims": "What its README says", "live link": "Live", started: "Started", description: "About", details: "What it was", "work habits": "How you work" }
@@ -749,6 +791,13 @@ function contents(n) {
   return level + (facts.length ? "<dl>" + facts.map(([k, v]) => "<dt>" + esc(k) + "</dt><dd>" + linked(v).split(" · ").join("<br>").replaceAll("@", "@<wbr>") + "</dd>").join("") + "</dl>" : "") + long.map(([k, v]) => "<h3>" + esc(k) + "</h3>" + text(v)).join("") + (level || facts.length || long.length ? "" : '<p class="small" style="margin-top:8px">Nothing more is recorded about it.</p>')
 }
 $("#card").addEventListener("toggle", () => cy.emit("viewport"), true) // names make room when it grows
+function clearOfCard() { // keep what was picked beside the card, or above it on a phone
+  const x = cy.getElementById(selEdge || selected[0] || ""), c = $("#card"), phone = innerWidth <= 760; if (!x.length || !c.classList.contains("on") || (!phone && x.isNode())) return
+  const ends = (x.isEdge() ? x.connectedNodes() : x).map((n) => n.renderedPosition()), mid = (k) => ends.reduce((a, p) => a + p[k], 0) / ends.length, over = Math.max(...ends.map((p) => p.x)) + 90 - (cy.width() - cardRoom())
+  if (!phone && over <= 0) return
+  const by = phone ? { x: cy.width() / 2 - mid("x"), y: (c.offsetTop - $("#cy").offsetTop) / 2 - mid("y") } : { x: -over, y: 0 }
+  settle(); still ? cy.panBy(by) : cy.stop().animate({ panBy: by }, { duration: 450, easing: "ease-in-out" })
+}
 function drawCard() {
   const c = $("#card"); let h = ""
   const fact = (e) => esc(nodeBy(e.from).name) + " <b>" + esc(e.type) + "</b> " + esc(nodeBy(e.to).name)
@@ -757,8 +806,8 @@ function drawCard() {
     if (n) { const src = Object.fromEntries(P.sources.map((x) => [x.id, x.name])); h = X + "<h2>" + esc(n.name) + '</h2><p class="small">' + esc(n.label) + "</p><dl>" + Object.entries(n.props).map(([k, v]) => "<dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd>").join("") + "</dl><h3>Where it comes from</h3>" + proofs(n.evidence.map((e) => ({ ...e, source: src[e.source] }))) }
   } else if (selEdge) {
     const e = P.edges.find((x) => x.id === selEdge)
-    h = X + "<h2>" + esc(e.type) + '</h2><p style="margin-top:6px">' + fact(e) + "</p><h3>Where it comes from</h3>" + proofs(e.evidence) + '<div class="row"><button type="button" class="btn" data-flip="' + esc(e.id) + '">Turn around</button><button type="button" class="btn" data-cut="' + esc(e.id) + '">Remove</button></div>'
-  } else if (selected.length === 2 && selected.every(nodeBy)) {
+    h = X + "<h2>" + esc(e.type) + '</h2><p style="margin-top:6px">' + fact(e) + "</p><h3>Where it comes from</h3>" + proofs(e.evidence) + (DEMO ? "" : '<div class="row"><button type="button" class="btn" data-flip="' + esc(e.id) + '">Turn around</button><button type="button" class="btn" data-cut="' + esc(e.id) + '">Remove</button></div>')
+  } else if (!DEMO && selected.length === 2 && selected.every(nodeBy)) {
     const [a, b] = selected.map(nodeBy), types = [...new Set(P.schema.relationships.map((r) => r.type))]
     h = X + "<h2>Two selected</h2><p style=\"margin-top:8px\">" + esc(a.name) + " and " + esc(b.name) + '</p><h3>They are the same thing</h3><div class="row"><button type="button" class="btn" data-do="merge2">Merge into ' + esc(a.name) + '</button></div><h3>Connect them</h3><div class="stack"><input type="text" id="linktype" list="types" aria-label="Connection" placeholder="works at"><datalist id="types">' + types.map((t) => '<option value="' + esc(t) + '">').join("") + '</datalist></div><div class="row"><button type="button" class="btn" data-do="link2">' + esc(a.name) + " to " + esc(b.name) + "</button></div>"
   } else if (selected.length && nodeBy(selected[0])) {
@@ -768,9 +817,9 @@ function drawCard() {
       '<div class="more">' +
       (links.length ? "<details><summary>" + count(links.length, "connection") + "</summary>" + links.slice(0, 40).map((e) => '<div class="link"><button type="button" class="icon" data-edge="' + esc(e.id) + '">' + fact(e) + "</button></div>").join("") + (links.length > 40 ? '<p class="small">and ' + (links.length - 40) + " more on the map</p>" : "") + "</details>" : "") +
       (Object.keys(n.conflicts || {}).length ? "<details><summary>Sources disagree on " + count(Object.keys(n.conflicts).length, "thing") + "</summary>" + Object.entries(n.conflicts).map(([k, v]) => "<h3>" + esc(title(k)) + "</h3><ul>" + v.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>").join("") + "</details>" : "") +
-      "<details><summary>Where it comes from</summary>" + proofs(n.evidence) + (n.aliases?.length ? '<p class="small" style="margin-top:8px">Also called ' + esc(n.aliases.join(", ")) + "</p>" : "") + "</details>" +
+      "<details" + (DEMO ? " open" : "") + "><summary>Where it comes from</summary>" + proofs(n.evidence) + (n.aliases?.length ? '<p class="small" style="margin-top:8px">Also called ' + esc(n.aliases.join(", ")) + "</p>" : "") + "</details>" + (DEMO ? "</div>" :
       '<details><summary>Edit</summary><div class="fields">' + [["Type", '<select id="retype" aria-label="Type">' + labels().map((l) => "<option" + (l === n.label ? " selected" : "") + ">" + esc(l) + "</option>").join("") + "</select>"], ...props.filter(([k]) => P.choices?.[n.label]?.[k]).map(([k, v]) => [title(k), '<select data-regroup="' + esc(k) + '" aria-label="' + esc(title(k)) + '">' + P.choices[n.label][k].map((x) => "<option" + (x === v ? " selected" : "") + ">" + esc(x) + "</option>").join("") + "</select>"])].map(([k, v]) => "<span>" + esc(k) + "</span>" + v).join("") +
-      '</div><div class="row"><button type="button" class="btn" data-do="rename">Rename</button><button type="button" class="btn" data-do="pick2">Connect or merge</button><button type="button" class="btn" data-do="delnode">Delete</button></div></details></div>'
+      '</div><div class="row"><button type="button" class="btn" data-do="rename">Rename</button><button type="button" class="btn" data-do="pick2">Connect or merge</button><button type="button" class="btn" data-do="delnode">Delete</button></div></details></div>')
   }
   c.className = h ? "on" : ""; c.innerHTML = h; c.scrollTop = 0
   // A dot you picked slides out from under the card
@@ -849,6 +898,7 @@ document.addEventListener("click", (e) => {
   const go = async () => {
     if (b.id === "home") { location.hash = ""; return }
     if (d.do) return DO[d.do]()
+    if (d.asked) return openAnswer(+d.asked)
     if (d.open) { location.hash = d.open; return }
     if (d.kill) { if (confirm("Delete “" + d.name + "” for good? This also removes its copy in Neo4j.")) { await api("DELETE", "/projects/" + d.kill); render() } return }
     if (d.tab) { tab = d.tab; $("#body").scrollTop = 0; return render() }
@@ -907,6 +957,7 @@ document.addEventListener("change", (e) => {
   if (t.id === "retype") edit({ op: "retype", node: selected[0], label: t.value }).catch(() => {})
   if (t.dataset.label) { const l = plan.labels[+t.dataset.label], name = t.value.replace(/\W+/g, ""); if (!name || plan.labels.some((x) => x !== l && x.name === name)) { t.value = l.name; return toast("Each kind needs its own name") } for (const r of plan.relationships) { if (r.from === l.name) r.from = name; if (r.to === l.name) r.to = name } l.name = name; render() }
 })
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "find") $("#hits [data-show]")?.click() })
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && P?.stage === "graph") choose([])
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && ["feedback", "ask", "discuss"].includes(e.target.id)) DO[e.target.id]()
@@ -919,5 +970,5 @@ for (const ev of ["dragover", "dragleave", "drop"]) document.addEventListener(ev
   e.preventDefault(); $("#drop")?.classList.toggle("over", ev === "dragover")
   if (ev === "drop") { if (!P) addFiles(e.dataTransfer.files); else if (P.stage === "graph") { moreFiles.push(...e.dataTransfer.files); tab = "data"; render() } }
 })
-document.fonts.load("600 14px Bricolage").finally(() => open(location.hash.slice(1)))
+document.fonts.load("600 14px Bricolage").finally(() => open(location.hash.slice(1))).then(() => document.documentElement.classList.add("ready"))
 })()

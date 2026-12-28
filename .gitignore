@@ -7,10 +7,12 @@
 !/pyproject.toml
 !/uv.lock
 !/builder/
+!/demo/
 !/tests/
 
 # Your own graphs and keys never go in.
 /builder/projects/
+/demo/dist/
 .env
 __pycache__/
 *.pyc

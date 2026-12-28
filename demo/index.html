@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" class="demo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Knowledge Builder demo</title>
+<meta name="description" content="See a page of notes and a table of orders turned into a map you can question. Click any line to see where it came from.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body class="graph">
+<div id="load" role="status" aria-label="Loading the map"><svg viewBox="0 0 120 80" width="120" height="80" aria-hidden="true"><path d="M22 58 60 20 98 52"/><circle cx="22" cy="58" r="10"/><circle cx="60" cy="20" r="10"/><circle cx="98" cy="52" r="10"/></svg></div>
+<header>
+  <button type="button" id="home" class="brand">Knowledge Builder</button>
+  <p id="where"></p>
+  <p id="neo">View-only demo</p>
+</header>
+<main>
+  <section class="panel" aria-label="About this map">
+    <div id="tabs" role="tablist"></div>
+    <div id="body"></div>
+    <div id="foot"></div>
+    <!--GET-->
+  </section>
+  <section class="board" aria-label="Map">
+    <div id="tools"></div>
+    <nav id="path" aria-label="Where you are on the map"></nav>
+    <div id="cy"></div>
+    <div id="sheet"></div>
+    <div id="zoom"><button type="button" data-do="zoomout" aria-label="Zoom out">−</button><output id="percent">100%</output><button type="button" data-do="zoomin" aria-label="Zoom in">+</button><button type="button" data-do="fit">Fit</button></div>
+    <aside id="card" aria-label="Details"></aside>
+    <aside id="look" aria-label="Customize the map"></aside>
+  </section>
+</main>
+<div id="toast" role="alert"></div>
+<noscript>This demo needs JavaScript to draw the map.</noscript>
+<script src="vendor/cytoscape.min.js"></script>
+<script src="vendor/layout-base.js"></script>
+<script src="vendor/cose-base.js"></script>
+<script src="vendor/cytoscape-fcose.js"></script>
+<script src="bakery.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

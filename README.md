@@ -51,6 +51,20 @@ uv run --with pytest python -m pytest tests
 
 The app has no login, and it only answers on your own computer. Anyone who could reach it could read your projects and use your Claude account, so add a login first.
 
+The view-only demo is safe to publish. It is one finished bakery graph with made-up data, and it has no server and no AI. This makes the website in `demo/dist`:
+
+```powershell
+python demo/build.py
+```
+
+Then put that folder on any static host, such as Cloudflare Pages:
+
+```powershell
+npx wrangler pages deploy demo/dist --project-name knowledge-graph-builder
+```
+
+Set `REPO_URL` before you build to add a "Get the app" button.
+
 ## Made with
 
 [Cytoscape.js](https://js.cytoscape.org) and [fcose](https://github.com/iVis-at-Bilkent/cytoscape.js-fcose) (MIT), and the [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) font (SIL Open Font License).
