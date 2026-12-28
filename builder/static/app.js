@@ -795,7 +795,7 @@ function clearOfCard() { // keep what was picked beside the card, or above it on
   const x = cy.getElementById(selEdge || selected[0] || ""), c = $("#card"), phone = innerWidth <= 760; if (!x.length || !c.classList.contains("on") || (!phone && x.isNode())) return
   const ends = (x.isEdge() ? x.connectedNodes() : x).map((n) => n.renderedPosition()), mid = (k) => ends.reduce((a, p) => a + p[k], 0) / ends.length, over = Math.max(...ends.map((p) => p.x)) + 90 - (cy.width() - cardRoom())
   if (!phone && over <= 0) return
-  const by = phone ? { x: cy.width() / 2 - mid("x"), y: (c.offsetTop - $("#cy").offsetTop) / 2 - mid("y") } : { x: -over, y: 0 }
+  const by = phone ? { x: cy.width() / 2 - mid("x"), y: (Math.min(c.getBoundingClientRect().top, $("#cy").getBoundingClientRect().bottom) - $("#cy").getBoundingClientRect().top) / 2 - mid("y") } : { x: -over, y: 0 }
   settle(); still ? cy.panBy(by) : cy.stop().animate({ panBy: by }, { duration: 450, easing: "ease-in-out" })
 }
 function drawCard() {

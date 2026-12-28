@@ -29,7 +29,7 @@ noscript{position:fixed;inset:auto 0 40px;text-align:center;z-index:60}
 @media(max-width:760px){
 .demo header{height:48px;padding-block:4px}
 .demo .graph .board{position:sticky;top:0;height:46dvh;z-index:4;border-bottom:1px solid var(--line)}
-.demo .panel{padding-bottom:0}.demo #card{max-height:64%;padding:14px 16px}
+.demo .panel{padding-bottom:0}.demo #card{position:fixed;left:10px;right:10px;bottom:10px;max-height:calc(54dvh - 24px);padding:16px}.demo .wide .board{height:calc(100dvh - 48px)}.demo .wide #card{max-height:50dvh}.demo #look{position:fixed;left:10px;right:10px;bottom:10px;max-height:calc(54dvh - 24px)}
 .demo #body{min-height:54dvh}
 .demo #tabs button{padding:9px 11px}
 }
