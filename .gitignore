@@ -1,0 +1,16 @@
+# Everything stays out unless it is listed here.
+/*
+!/.gitignore
+!/.env.example
+!/README.md
+!/docker-compose.yml
+!/pyproject.toml
+!/uv.lock
+!/builder/
+!/tests/
+
+# Your own graphs and keys never go in.
+/builder/projects/
+.env
+__pycache__/
+*.pyc

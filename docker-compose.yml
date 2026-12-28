@@ -1,0 +1,14 @@
+services:
+  neo4j: # optional: the builder uses it to search by meaning
+    image: neo4j:2026.01
+    container_name: orchid-neo4j
+    ports:
+      - "127.0.0.1:7474:7474" # browser UI
+      - "127.0.0.1:7687:7687" # what Python connects to
+    environment:
+      NEO4J_AUTH: neo4j/orchid-case # reachable from this computer only
+      NEO4J_PLUGINS: '["apoc"]'
+    volumes:
+      - orchid-data:/data
+volumes:
+  orchid-data:

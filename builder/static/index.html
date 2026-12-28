@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Knowledge Builder</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <button type="button" id="home" class="brand">Knowledge Builder</button>
+  <p id="where"></p>
+  <p id="neo"></p>
+  <a href="http://localhost:8080" target="_blank" rel="noopener">Learn the terms</a>
+</header>
+<main>
+  <section class="panel" aria-label="Steps">
+    <div id="tabs" role="tablist"></div>
+    <div id="body"></div>
+    <div id="foot"></div>
+  </section>
+  <section class="board" aria-label="Board">
+    <div id="tools"></div>
+    <nav id="path" aria-label="Where you are on the map"></nav>
+    <div id="cy"></div>
+    <div id="sheet"></div>
+    <div id="zoom"><button type="button" data-do="zoomout" aria-label="Zoom out">−</button><output id="percent">100%</output><button type="button" data-do="zoomin" aria-label="Zoom in">+</button><button type="button" data-do="fit">Fit</button></div>
+    <aside id="card" aria-label="Details"></aside>
+    <aside id="look" aria-label="Customize the map"></aside>
+  </section>
+</main>
+<div id="toast" role="alert"></div>
+<script src="/static/vendor/cytoscape.min.js"></script>
+<script src="/static/vendor/layout-base.js"></script>
+<script src="/static/vendor/cose-base.js"></script>
+<script src="/static/vendor/cytoscape-fcose.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

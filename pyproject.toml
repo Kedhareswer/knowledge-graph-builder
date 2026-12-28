@@ -1,0 +1,18 @@
+[project]
+name = "knowledge-graph-builder"
+version = "0.1.0"
+description = "Turn your own files into a knowledge graph you can check, correct and ask"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "fastapi>=0.168.5",
+    "neo4j-graphrag[anthropic,openai,sentence-transformers]",
+    "openpyxl>=3.1.5",
+    "pypdf>=6.21.4",
+    "python-docx>=1.2.0",
+    "python-dotenv",
+    "python-multipart>=0.0.37",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[tool.uv]
+package = false

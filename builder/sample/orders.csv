@@ -1,0 +1,7 @@
+order_no,customer,cake,main_ingredient,supplier,van,driver,days_late
+1041,Rosewood Hotel,Harper Wedding Cake,Cream,Dale Dairy,Van 1,Omar Haddad,2
+1042,Rosewood Hotel,Lemon Tray,Flour,Northgate Mill,Van 1,Omar Haddad,0
+1043,Fenwick School,Birthday Sponge,Flour,Northgate Mill,Van 2,L. Fischer,3
+1044,Ashby Town Hall,Fruit Cake,Flour,Northgate Mill,Van 2,L. Fischer,2
+1045,Corner Cafe,Cream Eclairs,Cream,Dale Dairy,Van 1,Omar Haddad,1
+1046,Fenwick School,Oat Slices,Oats,Hollow Farm,Van 2,L. Fischer,0
