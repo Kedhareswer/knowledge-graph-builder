@@ -2,6 +2,8 @@
 
 Turns your own files into a knowledge graph you can check, correct and ask questions about. It runs on your computer.
 
+**[Try the live demo](https://knowledge-graph-builder.pages.dev)**. It is view-only and uses made-up data.
+
 ## Start
 
 You need [uv](https://docs.astral.sh/uv/) and [Claude Code](https://claude.com/claude-code), signed in. Docker is optional: it runs Neo4j, which adds search by meaning.
@@ -63,7 +65,7 @@ Then put that folder on any static host, such as Cloudflare Pages:
 npx wrangler pages deploy demo/dist --project-name knowledge-graph-builder
 ```
 
-Set `REPO_URL` before you build to add a "Get the app" button.
+The "Get the app" button links to this repository. Set `REPO_URL` before you build to link somewhere else, or leave it empty to hide the button.
 
 ## Made with
 

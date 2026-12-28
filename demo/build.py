@@ -1,7 +1,7 @@
 """Makes the view-only website in demo/dist. Needs only Python itself.
 
 Run:  python demo/build.py
-Set REPO_URL to the public repository to add the "Get the app" button.
+The "Get the app" button links to REPO_URL. Set it to an empty value to hide the button.
 """
 import json
 import os
@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 STATIC, OUT = HERE.parent / "builder" / "static", HERE / "dist"
-REPO = os.getenv("REPO_URL", "")
+REPO = os.getenv("REPO_URL", "https://github.com/Kedhareswer/knowledge-graph-builder")
 
 shutil.rmtree(OUT, ignore_errors=True)
 shutil.copytree(STATIC, OUT, ignore=shutil.ignore_patterns("index.html"))
