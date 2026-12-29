@@ -2,6 +2,7 @@
 name = "knowledge-graph-builder"
 version = "0.1.0"
 description = "Turn your own files into a knowledge graph you can check, correct and ask"
+license = "MIT"
 requires-python = ">=3.11,<3.14"
 dependencies = [
     "fastapi>=0.168.5",

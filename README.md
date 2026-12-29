@@ -70,3 +70,7 @@ The "Get the app" button links to this repository. Set `REPO_URL` before you bui
 ## Made with
 
 [Cytoscape.js](https://js.cytoscape.org) and [fcose](https://github.com/iVis-at-Bilkent/cytoscape.js-fcose) (MIT), and the [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) font (SIL Open Font License).
+
+## License
+
+[MIT](LICENSE). You can use, change and share this code if you keep the copyright notice. The libraries and font above keep [their own licenses](builder/static/THIRD-PARTY-LICENSES.txt).

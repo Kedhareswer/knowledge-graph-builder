@@ -3,6 +3,7 @@
 !/.gitignore
 !/.env.example
 !/README.md
+!/LICENSE
 !/docker-compose.yml
 !/pyproject.toml
 !/uv.lock
